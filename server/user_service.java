@@ -17,8 +17,8 @@ import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class UserService {
-
+public class user_service {
+	// set up database information
 	private static final String DB_URL = "jdbc:mysql://localhost:3306/users_db";
 	private static final String DB_USER = "root";
 	private static final String DB_PASSWORD = "";
@@ -28,9 +28,9 @@ public class UserService {
 
 	public static void main(String[] args) throws IOException {
 		HttpServer server = HttpServer.create(new InetSocketAddress(PORT), 0);
-		server.createContext("/auth/login", exchange -> handle(exchange, "POST", UserService::login));
-		server.createContext("/auth/logout", exchange -> handle(exchange, "POST", UserService::logout));
-		server.createContext("/auth/validate", exchange -> handle(exchange, "GET", UserService::validate));
+		server.createContext("/auth/login", exchange -> handle(exchange, "POST", user_service::login));
+		server.createContext("/auth/logout", exchange -> handle(exchange, "POST", user_service::logout));
+		server.createContext("/auth/validate", exchange -> handle(exchange, "GET", user_service::validate));
 		server.setExecutor(Executors.newFixedThreadPool(8));
 		server.start();
 		System.out.println("User service running on http://localhost:" + PORT);
