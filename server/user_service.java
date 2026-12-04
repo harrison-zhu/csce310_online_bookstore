@@ -18,7 +18,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class user_service {
-	// set up database information
+	// Set up database information
 	private static final String DB_URL = "jdbc:mysql://localhost:3306/users_db";
 	private static final String DB_USER = "root";
 	private static final String DB_PASSWORD = "";
@@ -36,6 +36,7 @@ public class user_service {
 		System.out.println("User service running on http://localhost:" + PORT);
 	}
 
+	// Checks and sends login request
 	private static void login(HttpExchange exchange) throws Exception {
 		String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
 		String username = jsonField(body, "username");
@@ -68,6 +69,7 @@ public class user_service {
 		}
 	}
 
+	// Checks and sends logout request
 	private static void logout(HttpExchange exchange) throws Exception {
 		String token = bearerToken(exchange);
 		if (token == null) {
@@ -85,6 +87,7 @@ public class user_service {
 		send(exchange, 200, "{\"message\": \"Logged out\"}");
 	}
 
+	// Ensures that current user has access and is in right session
 	private static void validate(HttpExchange exchange) throws Exception {
 		String token = bearerToken(exchange);
 		if (token == null) {
@@ -127,6 +130,7 @@ public class user_service {
 		return DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
 	}
 
+	// Checks for password matching using the hash function
 	private static boolean passwordMatches(String password, String hash) {
 		try {
 			return BCrypt.checkpw(password, hash);
@@ -135,6 +139,7 @@ public class user_service {
 		}
 	}
 
+	// Return the current token
 	private static String bearerToken(HttpExchange exchange) {
 		String header = exchange.getRequestHeaders().getFirst("Authorization");
 		if (header == null || !header.startsWith("Bearer ")) {
