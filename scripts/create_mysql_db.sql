@@ -35,7 +35,7 @@ CREATE TABLE orders (
 CREATE TABLE order_items (
     order_item_id INT AUTO_INCREMENT PRIMARY KEY,
     order_id INT NOT NULL,
-    book_id VARCHAR(24) NOT NULL, 
+    book_id INT NOT NULL, 
     title VARCHAR(255) NOT NULL, 
     author VARCHAR(255) NOT NULL, 
     unit_price DECIMAL(10,2) NOT NULL, 

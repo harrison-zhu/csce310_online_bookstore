@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Bill - Order #5</title>
+<style>
+	body { font-family: Arial, sans-serif; margin: 40px; color: #222; }
+	table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+	th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+	th { background: #f2f2f2; }
+	.n { text-align: right; }
+	.total { font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>Online Bookstore - Bill</h1>
+<p><b>Order ID:</b> 5<br>
+<b>Date:</b> 2026-12-04 18:01:08<br>
+<b>Customer:</b> alice (alice@example.com)<br>
+<b>Payment status:</b> Pending</p>
+<table>
+<tr><th>Title</th><th>Author</th><th class="n">Price</th><th class="n">Qty</th><th class="n">Subtotal</th></tr>
+<tr><td>Dune</td><td>Frank Herbert</td><td class='n'>$9.99</td><td class='n'>2</td><td class='n'>$19.98</td></tr><tr><td>Animal Farm</td><td>George Orwell</td><td class='n'>$6.99</td><td class='n'>1</td><td class='n'>$6.99</td></tr>
+<tr class="total"><td colspan="4" class="n">Total due</td><td class="n">$26.97</td></tr>
+</table>
+</body>
+</html>
