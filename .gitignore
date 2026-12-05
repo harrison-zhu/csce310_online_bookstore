@@ -1,0 +1,9 @@
+*.class
+__pycache__/
+.venv/
+.DS_Store
+
+client/out/
+client/lib/
+server/bills/
+logs/
