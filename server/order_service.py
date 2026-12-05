@@ -9,7 +9,6 @@ import mysql.connector
 import requests
 from flask import Flask, g, jsonify, request
 
-# Set up services
 USER_SERVICE = "http://localhost:8001"
 BOOK_SERVICE = "http://localhost:8002"
 PORT = 8003
@@ -20,7 +19,7 @@ SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD")
 
 app = Flask(__name__)
 
-# Connect to orders database
+
 def connect():
 	return mysql.connector.connect(host="localhost", user="root", password="", database="orders_db")
 
@@ -66,7 +65,7 @@ def to_json(order, items):
 		],
 	}
 
-# Selects all the order information
+
 def load_orders(cur, where="", params=()):
 	cur.execute(f"SELECT * FROM orders {where} ORDER BY order_id DESC", params)
 	orders = cur.fetchall()
@@ -79,7 +78,7 @@ def load_orders(cur, where="", params=()):
 		items.setdefault(item["order_id"], []).append(item)
 	return [to_json(o, items.get(o["order_id"], [])) for o in orders]
 
-# Create an HTML file for the bill
+
 def build_bill(order, customer):
 	rows = "".join(
 		f"<tr><td>{html.escape(i['title'])}</td><td>{html.escape(i['author'])}</td>"
@@ -116,7 +115,7 @@ def build_bill(order, customer):
 </html>
 """
 
-# Send bill to user email
+
 def email_bill(to_address, order_id, bill_html):
 	if not SMTP_USER or not SMTP_PASSWORD:
 		return False
@@ -135,7 +134,7 @@ def email_bill(to_address, order_id, bill_html):
 		print(f"Email failed for order {order_id}: {e}")
 		return False
 
-# Route for order creation
+
 @app.post("/orders")
 @require_auth(role="customer")
 def create_order():
@@ -177,7 +176,7 @@ def create_order():
 	order["email_sent"] = email_bill(g.user["email"], order_id, bill_html)
 	return jsonify(order), 201
 
-# Route for selecting specific order based on user_id
+
 @app.get("/orders")
 @require_auth()
 def list_orders():
@@ -192,7 +191,7 @@ def list_orders():
 		conn.close()
 	return jsonify(orders)
 
-# Route for changing order status
+
 @app.put("/orders/<int:order_id>/status")
 @require_auth(role="manager")
 def update_status(order_id):
@@ -211,13 +210,23 @@ def update_status(order_id):
 		return jsonify(error="Order not found"), 404
 	return jsonify(orders[0])
 
-# Route for getting specific order bill
+
 @app.get("/orders/<int:order_id>/bill")
 @require_auth(role="manager")
 def get_bill(order_id):
 	path = os.path.join(BILLS_DIR, f"bill_{order_id}.html")
 	if not os.path.exists(path):
-		return jsonify(error="Bill not found"), 404
+		conn = connect()
+		try:
+			orders = load_orders(conn.cursor(dictionary=True), "WHERE order_id = %s", (order_id,))
+		finally:
+			conn.close()
+		if not orders:
+			return jsonify(error="Order not found"), 404
+		customer = {"username": f"User #{orders[0]['user_id']}", "email": "not on file"}
+		os.makedirs(BILLS_DIR, exist_ok=True)
+		with open(path, "w", encoding="utf-8") as f:
+			f.write(build_bill(orders[0], customer))
 	with open(path, encoding="utf-8") as f:
 		return f.read(), 200, {"Content-Type": "text/html; charset=utf-8"}
 

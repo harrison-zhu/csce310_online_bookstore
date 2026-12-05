@@ -12,13 +12,15 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
+import java.sql.Statement;
 import java.util.HexFormat;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class user_service {
-	// Set up database information
+
 	private static final String DB_URL = "jdbc:mysql://localhost:3306/users_db";
 	private static final String DB_USER = "root";
 	private static final String DB_PASSWORD = "";
@@ -28,6 +30,7 @@ public class user_service {
 
 	public static void main(String[] args) throws IOException {
 		HttpServer server = HttpServer.create(new InetSocketAddress(PORT), 0);
+		server.createContext("/auth/register", exchange -> handle(exchange, "POST", user_service::register));
 		server.createContext("/auth/login", exchange -> handle(exchange, "POST", user_service::login));
 		server.createContext("/auth/logout", exchange -> handle(exchange, "POST", user_service::logout));
 		server.createContext("/auth/validate", exchange -> handle(exchange, "GET", user_service::validate));
@@ -36,7 +39,6 @@ public class user_service {
 		System.out.println("User service running on http://localhost:" + PORT);
 	}
 
-	// Checks and sends login request
 	private static void login(HttpExchange exchange) throws Exception {
 		String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
 		String username = jsonField(body, "username");
@@ -56,20 +58,84 @@ public class user_service {
 				return;
 			}
 
-			byte[] bytes = new byte[32];
-			RANDOM.nextBytes(bytes);
-			String token = HexFormat.of().formatHex(bytes);
-
-			PreparedStatement insert = conn.prepareStatement("INSERT INTO sessions (token, user_id) VALUES (?, ?)");
-			insert.setString(1, token);
-			insert.setInt(2, user.getInt("user_id"));
-			insert.executeUpdate();
-
+			String token = createSession(conn, user.getInt("user_id"));
 			send(exchange, 200, "{\"token\": " + quote(token) + ", " + userFields(user) + "}");
 		}
 	}
 
-	// Checks and sends logout request
+	private static void register(HttpExchange exchange) throws Exception {
+		String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+		String username = jsonField(body, "username");
+		String email = jsonField(body, "email");
+		String password = jsonField(body, "password");
+		if (username == null || username.isBlank() || email == null || email.isBlank() || password == null || password.isEmpty()) {
+			send(exchange, 400, error("username, email and password are required"));
+			return;
+		}
+		username = username.trim();
+		email = email.trim();
+		if (!username.matches("[A-Za-z0-9_]{3,50}")) {
+			send(exchange, 400, error("Username must be 3 to 50 letters, numbers or underscores"));
+			return;
+		}
+		if (email.length() > 100 || !email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+			send(exchange, 400, error("Enter a valid email address"));
+			return;
+		}
+		if (password.length() < 6) {
+			send(exchange, 400, error("Password must be at least 6 characters"));
+			return;
+		}
+
+		try (Connection conn = connect()) {
+			PreparedStatement check = conn.prepareStatement("SELECT username FROM users WHERE username = ? OR email = ?");
+			check.setString(1, username);
+			check.setString(2, email);
+			ResultSet existing = check.executeQuery();
+			if (existing.next()) {
+				String message = existing.getString("username").equalsIgnoreCase(username)
+					? "That username is already taken"
+					: "An account with that email already exists";
+				send(exchange, 409, error(message));
+				return;
+			}
+
+			PreparedStatement insert = conn.prepareStatement(
+				"INSERT INTO users (username, email, password_hash, user_role) VALUES (?, ?, ?, 'customer')",
+				Statement.RETURN_GENERATED_KEYS);
+			insert.setString(1, username);
+			insert.setString(2, email);
+			insert.setString(3, BCrypt.hashpw(password, BCrypt.gensalt()));
+			try {
+				insert.executeUpdate();
+			} catch (SQLIntegrityConstraintViolationException e) {
+				send(exchange, 409, error("That username or email is already in use"));
+				return;
+			}
+			ResultSet keys = insert.getGeneratedKeys();
+			keys.next();
+			int userId = keys.getInt(1);
+
+			String token = createSession(conn, userId);
+			send(exchange, 201, "{\"token\": " + quote(token)
+				+ ", \"user_id\": " + userId
+				+ ", \"username\": " + quote(username)
+				+ ", \"email\": " + quote(email)
+				+ ", \"role\": \"customer\"}");
+		}
+	}
+
+	private static String createSession(Connection conn, int userId) throws SQLException {
+		byte[] bytes = new byte[32];
+		RANDOM.nextBytes(bytes);
+		String token = HexFormat.of().formatHex(bytes);
+		PreparedStatement insert = conn.prepareStatement("INSERT INTO sessions (token, user_id) VALUES (?, ?)");
+		insert.setString(1, token);
+		insert.setInt(2, userId);
+		insert.executeUpdate();
+		return token;
+	}
+
 	private static void logout(HttpExchange exchange) throws Exception {
 		String token = bearerToken(exchange);
 		if (token == null) {
@@ -87,7 +153,6 @@ public class user_service {
 		send(exchange, 200, "{\"message\": \"Logged out\"}");
 	}
 
-	// Ensures that current user has access and is in right session
 	private static void validate(HttpExchange exchange) throws Exception {
 		String token = bearerToken(exchange);
 		if (token == null) {
@@ -130,7 +195,6 @@ public class user_service {
 		return DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
 	}
 
-	// Checks for password matching using the hash function
 	private static boolean passwordMatches(String password, String hash) {
 		try {
 			return BCrypt.checkpw(password, hash);
@@ -139,7 +203,6 @@ public class user_service {
 		}
 	}
 
-	// Return the current token
 	private static String bearerToken(HttpExchange exchange) {
 		String header = exchange.getRequestHeaders().getFirst("Authorization");
 		if (header == null || !header.startsWith("Bearer ")) {

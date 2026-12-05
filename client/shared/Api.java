@@ -35,6 +35,13 @@ public class Api {
 		return user;
 	}
 
+	public static Map<String, Object> register(String username, String email, String password) throws ApiException {
+		String body = "{\"username\": " + quote(username) + ", \"email\": " + quote(email) + ", \"password\": " + quote(password) + "}";
+		Map<String, Object> user = asMap(Json.parse(send("POST", USER_URL + "/auth/register", body)));
+		token = str(user, "token");
+		return user;
+	}
+
 	public static void logout() {
 		if (token != null) {
 			try {

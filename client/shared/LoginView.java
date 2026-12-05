@@ -19,6 +19,7 @@ public class LoginView {
 	final PasswordField passwordField = new PasswordField();
 	final Button loginButton = new Button("Log in");
 	final Label messageLabel = new Label();
+	private final Button signupButton = new Button("Create an account");
 
 	public LoginView(String heading) {
 		Label title = new Label(heading);
@@ -39,6 +40,11 @@ public class LoginView {
 		root.add(passwordField, 1, 2);
 		root.add(loginButton, 1, 3);
 		root.add(messageLabel, 0, 4, 2, 1);
+	}
+
+	public void enableSignup(Runnable onSignup) {
+		signupButton.setOnAction(e -> onSignup.run());
+		root.add(signupButton, 1, 5);
 	}
 
 	public Parent getRoot() {

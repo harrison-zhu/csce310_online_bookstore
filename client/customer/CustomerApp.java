@@ -2,6 +2,7 @@ package customer;
 
 import javafx.application.Application;
 import javafx.collections.ListChangeListener;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 import shared.Api;
@@ -16,19 +17,28 @@ public class CustomerApp extends Application {
 
 	@Override
 	public void start(Stage stage) {
-		LoginView loginView = new LoginView("Customer login");
-		new LoginController(loginView, "customer", this::showMain);
-
-		scene = new Scene(loginView.getRoot(), 950, 650);
+		scene = new Scene(buildLogin(), 950, 650);
 		stage.setTitle("Online Bookstore - Customer");
 		stage.setScene(scene);
+		stage.setOnCloseRequest(e -> Api.logout());
 		stage.show();
 	}
 
-	private void showLogin() {
+	private Parent buildLogin() {
 		LoginView loginView = new LoginView("Customer login");
 		new LoginController(loginView, "customer", this::showMain);
-		scene.setRoot(loginView.getRoot());
+		loginView.enableSignup(this::showSignup);
+		return loginView.getRoot();
+	}
+
+	private void showLogin() {
+		scene.setRoot(buildLogin());
+	}
+
+	private void showSignup() {
+		SignupView signupView = new SignupView();
+		new SignupController(signupView, this::showMain, this::showLogin);
+		scene.setRoot(signupView.getRoot());
 	}
 
 	private void showMain() {

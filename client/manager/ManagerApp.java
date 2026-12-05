@@ -21,6 +21,7 @@ public class ManagerApp extends Application {
 		scene = new Scene(loginView.getRoot(), 1000, 680);
 		stage.setTitle("Online Bookstore - Manager");
 		stage.setScene(scene);
+		stage.setOnCloseRequest(e -> Api.logout());
 		stage.show();
 	}
 
